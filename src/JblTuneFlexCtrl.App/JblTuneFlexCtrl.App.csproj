@@ -10,7 +10,13 @@
     <UseWindowsForms>true</UseWindowsForms>
     <RootNamespace>JblTuneFlexCtrl.App</RootNamespace>
     <AssemblyName>JblTuneFlexCtrl</AssemblyName>
+    <ApplicationIcon>Assets\jbl.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Resource Include="Assets\jbl.ico" />
+    <Resource Include="Assets\jbl-256.png" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\JblTuneFlexCtrl.Ble\JblTuneFlexCtrl.Ble.csproj" />

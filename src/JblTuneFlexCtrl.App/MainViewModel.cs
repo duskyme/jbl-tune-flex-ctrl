@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
@@ -98,6 +98,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             "right" => c.FindBudsAsync(false, true),
             _ => c.StopFindBudsAsync(),
         }), () => IsConnected);
+        SetAncLevelCommand = new RelayCommand(p => { AncLevel = double.Parse(p?.ToString() ?? "4", System.Globalization.CultureInfo.InvariantCulture); return Task.CompletedTask; }, () => IsConnected);
         RefreshCommand = new RelayCommand(_ => Run(c => c.RefreshAsync()), () => IsConnected);
         ReconnectCommand = new RelayCommand(_ => { _session.Reconnect(); return Task.CompletedTask; });
 
@@ -114,6 +115,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand SetNoiseCommand { get; }
     public ICommand SetSpatialCommand { get; }
     public ICommand SetSmartAvCommand { get; }
+    public ICommand SetAncLevelCommand { get; }
     public ICommand FindCommand { get; }
     public ICommand RefreshCommand { get; }
     public ICommand ReconnectCommand { get; }
@@ -201,7 +203,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         Raise(nameof(IsConnected));
         Raise(nameof(IsSilent));
-        foreach (var cmd in new[] { SetNoiseCommand, SetSpatialCommand, SetSmartAvCommand, FindCommand, RefreshCommand })
+        foreach (var cmd in new[] { SetNoiseCommand, SetAncLevelCommand, SetSpatialCommand, SetSmartAvCommand, FindCommand, RefreshCommand })
             ((RelayCommand)cmd).Refresh();
         StateUpdated?.Invoke();
     }

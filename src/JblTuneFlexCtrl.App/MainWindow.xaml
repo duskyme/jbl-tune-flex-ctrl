@@ -1,22 +1,25 @@
 ﻿<Window x:Class="JblTuneFlexCtrl.App.MainWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="JBL Tune Flex Control" Width="520" Height="780" MinWidth="460" MinHeight="560"
+        Title="JBL Tune Flex Control" Width="860" Height="760" MinWidth="720" MinHeight="560"
+        Icon="Assets/jbl.ico"
         Background="{StaticResource BgBrush}" WindowStartupLocation="CenterScreen"
         FontFamily="Segoe UI Variable Text, Segoe UI">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="20">
+        <StackPanel Margin="28,22,28,24">
 
             <!-- Header -->
-            <Grid Margin="0,0,0,14">
+            <Grid Margin="0,0,0,18">
                 <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
-                <StackPanel>
+                <Image Source="Assets/jbl-256.png" Width="48" Height="48" Margin="0,0,16,0" RenderOptions.BitmapScalingMode="HighQuality" />
+                <StackPanel Grid.Column="1" VerticalAlignment="Center">
                     <TextBlock Text="{Binding DeviceName}" FontSize="22" FontWeight="SemiBold" />
                     <StackPanel Orientation="Horizontal" Margin="0,4,0,0">
-                        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,0,8,0">
+                        <Ellipse Width="9" Height="9" VerticalAlignment="Center" Margin="0,1,8,0">
                             <Ellipse.Style>
                                 <Style TargetType="Ellipse">
                                     <Setter Property="Fill" Value="#555B68" />
@@ -31,19 +34,19 @@
                                 </Style>
                             </Ellipse.Style>
                         </Ellipse>
-                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource MutedBrush}" TextWrapping="Wrap" />
+                        <TextBlock Text="{Binding Status}" Foreground="{StaticResource MutedBrush}" TextTrimming="CharacterEllipsis" />
                     </StackPanel>
                 </StackPanel>
-                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Top">
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <Button Content="Refresh" Command="{Binding RefreshCommand}" Style="{StaticResource ActionButton}" />
                     <Button Content="Reconnect" Command="{Binding ReconnectCommand}" Style="{StaticResource ActionButton}" Margin="0" />
                 </StackPanel>
             </Grid>
 
-            <Border>
+            <Border Margin="0,0,0,14">
                 <Border.Style>
                     <Style TargetType="Border" BasedOn="{StaticResource Card}">
-                        <Setter Property="Background" Value="#2A2210" />
+                        <Setter Property="Background" Value="#241C0B" />
                         <Setter Property="BorderBrush" Value="{StaticResource WarnBrush}" />
                         <Setter Property="Visibility" Value="Collapsed" />
                         <Style.Triggers>
@@ -57,7 +60,7 @@
                            Text="Bluetooth LE link is up but the earbuds are not answering. Take them out of the case, make sure they are connected in Windows, then press Reconnect. Controls below may not reflect real state." />
             </Border>
 
-            <TextBlock Text="{Binding LastError}" Foreground="#FF6B6B" TextWrapping="Wrap" Margin="0,0,0,10">
+            <TextBlock Text="{Binding LastError}" Foreground="{StaticResource ErrorBrush}" TextWrapping="Wrap" Margin="0,0,0,14">
                 <TextBlock.Style>
                     <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                         <Style.Triggers>
@@ -70,7 +73,7 @@
             </TextBlock>
 
             <!-- Battery -->
-            <Border Style="{StaticResource Card}">
+            <Border Style="{StaticResource Card}" Margin="0,0,0,14">
                 <StackPanel>
                     <TextBlock Text="BATTERY" Style="{StaticResource SectionTitle}" />
                     <ItemsControl ItemsSource="{Binding Batteries}">
@@ -81,12 +84,15 @@
                         </ItemsControl.ItemsPanel>
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="0,0,10,0">
-                                    <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}" FontSize="12" />
-                                    <TextBlock Text="{Binding Text}" FontSize="28" FontWeight="SemiBold" Margin="0,2,0,6" />
-                                    <ProgressBar Value="{Binding Value, Mode=OneWay}" Maximum="100" Height="6" Foreground="{StaticResource AccentBrush}"
-                                                 Background="#2B3140" BorderThickness="0" />
-                                    <TextBlock Text="{Binding Caption}" Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,4,0,0" MinHeight="14" />
+                                <StackPanel Margin="0,0,24,0">
+                                    <Grid>
+                                        <TextBlock Text="{Binding Label}" Foreground="{StaticResource MutedBrush}" FontSize="12.5" VerticalAlignment="Bottom" />
+                                        <TextBlock Text="{Binding Caption}" Foreground="{StaticResource MutedBrush}" FontSize="11.5"
+                                                   HorizontalAlignment="Right" VerticalAlignment="Bottom" />
+                                    </Grid>
+                                    <TextBlock Text="{Binding Text}" FontSize="30" FontWeight="SemiBold" Margin="0,2,0,8" />
+                                    <ProgressBar Value="{Binding Value, Mode=OneWay}" Maximum="100" Height="6"
+                                                 Foreground="{StaticResource AccentBrush}" Background="{StaticResource TrackBrush}" BorderThickness="0" />
                                 </StackPanel>
                             </DataTemplate>
                         </ItemsControl.ItemTemplate>
@@ -94,98 +100,119 @@
                 </StackPanel>
             </Border>
 
-            <!-- Noise control -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel>
-                    <TextBlock Text="NOISE CONTROL" Style="{StaticResource SectionTitle}" />
-                    <WrapPanel IsEnabled="{Binding IsConnected}">
-                        <RadioButton Content="Noise Cancelling" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetNoiseCommand}" CommandParameter="Anc"
-                                     IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=Anc, Mode=OneWay}" />
-                        <RadioButton Content="Ambient Aware" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetNoiseCommand}" CommandParameter="AmbientAware"
-                                     IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=AmbientAware, Mode=OneWay}" />
-                        <RadioButton Content="TalkThru" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetNoiseCommand}" CommandParameter="TalkThru"
-                                     IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=TalkThru, Mode=OneWay}" />
-                        <RadioButton Content="Off" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetNoiseCommand}" CommandParameter="Off"
-                                     IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=Off, Mode=OneWay}" />
-                    </WrapPanel>
-                    <Grid Margin="0,10,0,0" IsEnabled="{Binding IsConnected}">
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <TextBlock Text="ANC level" Foreground="{StaticResource MutedBrush}" VerticalAlignment="Center" Margin="0,0,12,0" />
-                        <Slider Grid.Column="1" Minimum="1" Maximum="7" TickFrequency="1" IsSnapToTickEnabled="True"
-                                TickPlacement="BottomRight" Value="{Binding AncLevel, Mode=TwoWay}" VerticalAlignment="Center" />
-                        <TextBlock Grid.Column="2" Text="{Binding AncLevel}" FontWeight="SemiBold" Margin="12,0,0,0" MinWidth="14" VerticalAlignment="Center" />
-                    </Grid>
-                </StackPanel>
-            </Border>
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="14" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="14" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <!-- Sound -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel IsEnabled="{Binding IsConnected}">
-                    <TextBlock Text="SPATIAL SOUND" Style="{StaticResource SectionTitle}" />
-                    <WrapPanel>
-                        <RadioButton Content="Off" GroupName="spatial" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSpatialCommand}" CommandParameter="Off"
-                                     IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Off, Mode=OneWay}" />
-                        <RadioButton Content="Movie" GroupName="spatial" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSpatialCommand}" CommandParameter="Movie"
-                                     IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Movie, Mode=OneWay}" />
-                        <RadioButton Content="Music" GroupName="spatial" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSpatialCommand}" CommandParameter="Music"
-                                     IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Music, Mode=OneWay}" />
-                        <RadioButton Content="Game" GroupName="spatial" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSpatialCommand}" CommandParameter="Game"
-                                     IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Game, Mode=OneWay}" />
-                    </WrapPanel>
+                <!-- Noise control -->
+                <Border Style="{StaticResource Card}">
+                    <StackPanel IsEnabled="{Binding IsConnected}">
+                        <TextBlock Text="NOISE CONTROL" Style="{StaticResource SectionTitle}" />
+                        <UniformGrid Rows="2" Margin="0,0,-8,0">
+                            <RadioButton Content="Noise Cancelling" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,8,8"
+                                         Command="{Binding SetNoiseCommand}" CommandParameter="Anc"
+                                         IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=Anc, Mode=OneWay}" />
+                            <RadioButton Content="Ambient Aware" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,8,8"
+                                         Command="{Binding SetNoiseCommand}" CommandParameter="AmbientAware"
+                                         IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=AmbientAware, Mode=OneWay}" />
+                            <RadioButton Content="TalkThru" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,8,0"
+                                         Command="{Binding SetNoiseCommand}" CommandParameter="TalkThru"
+                                         IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=TalkThru, Mode=OneWay}" />
+                            <RadioButton Content="Off" GroupName="noise" Style="{StaticResource Segment}" Margin="0,0,8,0"
+                                         Command="{Binding SetNoiseCommand}" CommandParameter="Off"
+                                         IsChecked="{Binding Noise, Converter={StaticResource EnumEquals}, ConverterParameter=Off, Mode=OneWay}" />
+                        </UniformGrid>
 
-                    <TextBlock Text="SAFESOUND" Style="{StaticResource SectionTitle}" Margin="0,12,0,10" />
-                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SafeSound, Mode=TwoWay}" Content="Limit maximum volume" />
-                </StackPanel>
-            </Border>
+                        <TextBlock Text="ANC LEVEL" Style="{StaticResource SectionTitle}" Margin="0,18,0,10" />
+                        <UniformGrid Rows="1" Margin="0,0,-8,0">
+                            <RadioButton Content="1" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="1"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=1, Mode=OneWay}" />
+                            <RadioButton Content="2" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="2"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=2, Mode=OneWay}" />
+                            <RadioButton Content="3" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="3"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=3, Mode=OneWay}" />
+                            <RadioButton Content="4" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="4"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=4, Mode=OneWay}" />
+                            <RadioButton Content="5" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="5"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=5, Mode=OneWay}" />
+                            <RadioButton Content="6" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="6"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=6, Mode=OneWay}" />
+                            <RadioButton Content="7" GroupName="anclevel" Style="{StaticResource Segment}" Command="{Binding SetAncLevelCommand}" CommandParameter="7"
+                                         IsChecked="{Binding AncLevel, Converter={StaticResource EnumEquals}, ConverterParameter=7, Mode=OneWay}" />
+                        </UniformGrid>
+                    </StackPanel>
+                </Border>
 
-            <!-- Smart A/V -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel IsEnabled="{Binding IsConnected}">
-                    <TextBlock Text="SMART AUDIO &amp; VIDEO" Style="{StaticResource SectionTitle}" />
-                    <WrapPanel>
-                        <RadioButton Content="Normal" GroupName="sav" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSmartAvCommand}" CommandParameter="Normal"
-                                     IsChecked="{Binding SmartAv, Converter={StaticResource EnumEquals}, ConverterParameter=Normal, Mode=OneWay}" />
-                        <RadioButton Content="Audio" GroupName="sav" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSmartAvCommand}" CommandParameter="Audio"
-                                     IsChecked="{Binding SmartAv, Converter={StaticResource EnumEquals}, ConverterParameter=Audio, Mode=OneWay}" />
-                        <RadioButton Content="Video" GroupName="sav" Style="{StaticResource Segment}" Margin="0,0,6,6"
-                                     Command="{Binding SetSmartAvCommand}" CommandParameter="Video"
-                                     IsChecked="{Binding SmartAv, Converter={StaticResource EnumEquals}, ConverterParameter=Video, Mode=OneWay}" />
-                    </WrapPanel>
-                    <TextBlock Text="Switching briefly reconnects Bluetooth audio (1-2 s)." Foreground="{StaticResource MutedBrush}" FontSize="11" />
-                </StackPanel>
-            </Border>
+                <!-- Spatial sound + SafeSound -->
+                <Border Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel IsEnabled="{Binding IsConnected}">
+                        <TextBlock Text="SPATIAL SOUND" Style="{StaticResource SectionTitle}" />
+                        <UniformGrid Rows="1" Margin="0,0,-8,0">
+                            <RadioButton Content="Off" GroupName="spatial" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSpatialCommand}" CommandParameter="Off"
+                                         IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Off, Mode=OneWay}" />
+                            <RadioButton Content="Movie" GroupName="spatial" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSpatialCommand}" CommandParameter="Movie"
+                                         IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Movie, Mode=OneWay}" />
+                            <RadioButton Content="Music" GroupName="spatial" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSpatialCommand}" CommandParameter="Music"
+                                         IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Music, Mode=OneWay}" />
+                            <RadioButton Content="Game" GroupName="spatial" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSpatialCommand}" CommandParameter="Game"
+                                         IsChecked="{Binding Spatial, Converter={StaticResource EnumEquals}, ConverterParameter=Game, Mode=OneWay}" />
+                        </UniformGrid>
 
-            <!-- Find my buds -->
-            <Border Style="{StaticResource Card}">
-                <StackPanel IsEnabled="{Binding IsConnected}">
-                    <TextBlock Text="FIND MY BUDS" Style="{StaticResource SectionTitle}" />
-                    <WrapPanel>
-                        <Button Content="Ring left" Command="{Binding FindCommand}" CommandParameter="left" Style="{StaticResource ActionButton}" />
-                        <Button Content="Ring right" Command="{Binding FindCommand}" CommandParameter="right" Style="{StaticResource ActionButton}" />
-                        <Button Content="Stop" Command="{Binding FindCommand}" CommandParameter="stop" Style="{StaticResource ActionButton}" />
-                    </WrapPanel>
-                    <TextBlock Text="Plays a loud tone - take the bud out of your ear first." Foreground="{StaticResource MutedBrush}" FontSize="11" Margin="0,8,0,0" />
-                </StackPanel>
-            </Border>
+                        <TextBlock Text="SAFESOUND" Style="{StaticResource SectionTitle}" Margin="0,18,0,12" />
+                        <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding SafeSound, Mode=TwoWay}" Content="Limit maximum volume" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Smart A/V -->
+                <Border Grid.Row="2" Style="{StaticResource Card}">
+                    <StackPanel IsEnabled="{Binding IsConnected}">
+                        <TextBlock Text="SMART AUDIO &amp; VIDEO" Style="{StaticResource SectionTitle}" />
+                        <UniformGrid Rows="1" Margin="0,0,-8,0">
+                            <RadioButton Content="Normal" GroupName="sav" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSmartAvCommand}" CommandParameter="Normal"
+                                         IsChecked="{Binding SmartAv, Converter={StaticResource EnumEquals}, ConverterParameter=Normal, Mode=OneWay}" />
+                            <RadioButton Content="Audio" GroupName="sav" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSmartAvCommand}" CommandParameter="Audio"
+                                         IsChecked="{Binding SmartAv, Converter={StaticResource EnumEquals}, ConverterParameter=Audio, Mode=OneWay}" />
+                            <RadioButton Content="Video" GroupName="sav" Style="{StaticResource Segment}"
+                                         Command="{Binding SetSmartAvCommand}" CommandParameter="Video"
+                                         IsChecked="{Binding SmartAv, Converter={StaticResource EnumEquals}, ConverterParameter=Video, Mode=OneWay}" />
+                        </UniformGrid>
+                        <TextBlock Text="Switching briefly reconnects Bluetooth audio (1-2 s)." Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </Border>
+
+                <!-- Find my buds -->
+                <Border Grid.Row="2" Grid.Column="2" Style="{StaticResource Card}">
+                    <StackPanel IsEnabled="{Binding IsConnected}">
+                        <TextBlock Text="FIND MY BUDS" Style="{StaticResource SectionTitle}" />
+                        <UniformGrid Rows="1" Margin="0,0,-8,0">
+                            <Button Content="Ring left" Command="{Binding FindCommand}" CommandParameter="left" Style="{StaticResource ActionButton}" />
+                            <Button Content="Ring right" Command="{Binding FindCommand}" CommandParameter="right" Style="{StaticResource ActionButton}" />
+                            <Button Content="Stop" Command="{Binding FindCommand}" CommandParameter="stop" Style="{StaticResource ActionButton}" />
+                        </UniformGrid>
+                        <TextBlock Text="Plays a loud tone. Take the bud out of your ear first." Style="{StaticResource Hint}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
 
             <!-- Log -->
-            <Expander Header="Protocol log" Foreground="{StaticResource MutedBrush}" Margin="0,0,0,12">
-                <ListBox ItemsSource="{Binding Log}" Height="180" Background="#0B0D11" BorderThickness="0"
-                         Foreground="{StaticResource MutedBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" x:Name="LogList" />
+            <Expander Header="Protocol log" Margin="0,16,0,0">
+                <ListBox ItemsSource="{Binding Log}" Height="180" Background="#0A0B0E" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                         Foreground="{StaticResource MutedBrush}" FontFamily="Cascadia Mono, Consolas" FontSize="11" Margin="0,8,0,0"
+                         ScrollViewer.HorizontalScrollBarVisibility="Disabled" x:Name="LogList" />
             </Expander>
         </StackPanel>
     </ScrollViewer>
