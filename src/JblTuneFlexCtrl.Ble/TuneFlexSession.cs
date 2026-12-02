@@ -62,7 +62,7 @@ public sealed class TuneFlexSession : IAsyncDisposable
                 SetStatus(SessionPhase.Connecting, $"Connecting to {paired.Name}...");
                 await using var link = await WinRtGattLink.ConnectAsync(paired,
                     s => Log?.Invoke(new LogEntry(DateTimeOffset.Now, LogDirection.Info, s)),
-                    TimeSpan.FromSeconds(45), ct);
+                    TimeSpan.FromSeconds(90), ct);
                 await using var controller = new TuneFlexController(link);
                 controller.Log += e => Log?.Invoke(e);
 

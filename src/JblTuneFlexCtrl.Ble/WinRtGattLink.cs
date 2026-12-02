@@ -50,9 +50,11 @@ public sealed class WinRtGattLink : IGattLink
     public static async Task<WinRtGattLink> ConnectAsync(PairedJbl paired, Action<string>? progress = null,
         TimeSpan? timeout = null, CancellationToken ct = default)
     {
-        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(60));
+        var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(90));
         Exception? last = null;
-        var candidates = new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
+        // value ticks = last advertisement; bool = name-matched LE (preferred) vs Classic.
+        var candidates = new System.Collections.Concurrent.ConcurrentDictionary<ulong, (bool ByName, long Seen)>();
+        var fresh = TimeSpan.FromSeconds(20);
 
         var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active };
         watcher.Received += (_, args) =>
@@ -60,8 +62,10 @@ public sealed class WinRtGattLink : IGattLink
             var name = args.Advertisement.LocalName;
             bool byName = !string.IsNullOrEmpty(name) &&
                 (name.Equals(paired.Name + "-LE", StringComparison.OrdinalIgnoreCase) || name.Equals(paired.Name, StringComparison.OrdinalIgnoreCase));
-            if (byName || args.BluetoothAddress == paired.Address)
-                candidates.AddOrUpdate(args.BluetoothAddress, byName, (_, old) => old || byName);
+            if (!(byName || args.BluetoothAddress == paired.Address)) return;
+            candidates.AddOrUpdate(args.BluetoothAddress,
+                _ => (byName, Environment.TickCount64),
+                (_, old) => (old.ByName || byName, Environment.TickCount64));
         };
 
         progress?.Invoke("Active BLE scan started (keep the buds out of the case).");
@@ -69,20 +73,36 @@ public sealed class WinRtGattLink : IGattLink
         try
         {
             ulong tried = 0;
-            for (int attempt = 1; DateTime.UtcNow < deadline; attempt++)
+            int tryIndex = 0;
+            while (DateTime.UtcNow < deadline)
             {
                 ct.ThrowIfCancellationRequested();
-                var order = candidates.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).ToList();
+                long now = Environment.TickCount64;
+
+                // Drop stale rotating LE addresses; keep the Classic address even if quiet.
+                foreach (var kv in candidates)
+                {
+                    if (kv.Key != paired.Address && now - kv.Value.Seen > fresh.TotalMilliseconds)
+                        candidates.TryRemove(kv.Key, out _);
+                }
+
+                // Prefer fresh name-matched LE advertisers. The Classic address often reports Connected /
+                // Service found then times out on characteristics, so skip it while an LE name is visible.
+                var named = candidates.Where(kv => kv.Value.ByName).Select(kv => kv.Key).ToList();
+                var order = named.Count > 0
+                    ? named
+                    : candidates.Keys.ToList();
                 if (order.Count == 0)
                 {
                     await Task.Delay(500, ct);
                     continue;
                 }
 
-                var candidate = order[(attempt - 1) % order.Count];
+                var candidate = order[tryIndex % order.Count];
+                tryIndex++;
                 try
                 {
-                    progress?.Invoke($"Opening GATT on {candidate:X12} (attempt {attempt}, {order.Count} candidate(s))...");
+                    progress?.Invoke($"Opening GATT on {candidate:X12} (try {tryIndex}, {order.Count} preferred of {candidates.Count} candidate(s))...");
                     tried = candidate;
                     var link = await TryOpenAsync(candidate, progress, ct);
                     if (link is not null) return link;
