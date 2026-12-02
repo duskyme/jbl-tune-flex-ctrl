@@ -130,6 +130,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private SpatialMode? _spatial;
     private SmartAvMode? _smartAv;
     private bool _safeSound;
+    private bool _startWithWindows;
     private double _ancLevel = 4;
     private string _lastError = "";
     private string _deviceName = "JBL Tune Flex 2";
@@ -137,6 +138,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public MainViewModel(Dispatcher ui)
     {
         _ui = ui;
+        AppSettings.Load();
+        _startWithWindows = AppSettings.IsStartWithWindowsEnabled();
         Left = new BatteryViewModel("Left");
         Right = new BatteryViewModel("Right");
         Case = new BatteryViewModel("Case");
@@ -207,6 +210,26 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         {
             if (!Set(ref _safeSound, value) || _suppress) return;
             _ = Run(c => c.SetSafeSoundAsync(value));
+        }
+    }
+
+    public bool StartWithWindows
+    {
+        get => _startWithWindows;
+        set
+        {
+            if (!Set(ref _startWithWindows, value)) return;
+            try
+            {
+                AppSettings.SetStartWithWindows(value);
+                LastError = "";
+            }
+            catch (Exception ex)
+            {
+                _startWithWindows = !value;
+                Raise(nameof(StartWithWindows));
+                LastError = $"Could not update Start with Windows: {ex.Message}";
+            }
         }
     }
 

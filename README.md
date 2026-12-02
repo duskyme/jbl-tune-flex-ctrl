@@ -72,6 +72,11 @@ Presets (Tune series, from JBL's app): Off (0), Studio (7), Bass (3), Club (6), 
 - UI: preset chips plus ten vertical sliders; dragging a slider switches to Custom and sends after 450 ms of no movement.
 - Verified on hardware (firmware answers 0xA2): design EQ read, EQ-in-use read, preset write (Club, Bass) and custom write each echo back as the new EQ. Whether the sound changes audibly is up to your ears.
 
+## Desktop
+
+- Closing the window (X) hides to the **system tray**; the buds stay connected. Use **Exit** in the tray menu to quit.
+- Optional **Start with Windows** (Desktop section in the UI) registers a HKCU Run entry that launches `--minimized` into the tray.
+
 ## Safety
 
 Commands 0x13, 0x15, 0x95, 0x97, 0xAA and 0xF0 (reset, factory/OTA-related) are refused in

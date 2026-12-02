@@ -265,6 +265,17 @@
                     <TextBlock Text="Ten bands from 32 Hz to 16 kHz, plus or minus 6 dB. Dragging a band switches to a custom curve." Style="{StaticResource Hint}" Margin="0,2,0,0" />
                 </StackPanel>
             </Border>
+            <!-- Desktop -->
+            <Border Style="{StaticResource Card}" Margin="0,14,0,0">
+                <StackPanel>
+                    <TextBlock Text="DESKTOP" Style="{StaticResource SectionTitle}" />
+                    <CheckBox Style="{StaticResource Switch}" IsChecked="{Binding StartWithWindows, Mode=TwoWay}"
+                              Content="Start with Windows (in the system tray)" />
+                    <TextBlock Text="Closing the window (X) hides the app to the tray — it keeps controlling the buds. Use Exit in the tray menu to quit."
+                               Style="{StaticResource Hint}" />
+                </StackPanel>
+            </Border>
+
             <!-- Log -->
             <Expander Header="Protocol log" Margin="0,16,0,0">
                 <ListBox ItemsSource="{Binding Log}" Height="180" Background="#0A0B0E" BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"

@@ -30,6 +30,7 @@ public partial class App : Application
         window.Tray = _tray;
         MainWindow = window;
 
+        // Autostart (and --minimized) keeps the window in the tray until the user opens it.
         bool startMinimized = Array.Exists(e.Args, a => a.Equals("--minimized", StringComparison.OrdinalIgnoreCase));
         if (!startMinimized) window.Show();
 

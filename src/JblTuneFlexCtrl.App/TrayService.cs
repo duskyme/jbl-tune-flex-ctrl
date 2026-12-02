@@ -79,6 +79,22 @@ public sealed class TrayService : IDisposable
         _window.Activate();
     }
 
+    /// <summary>One-shot balloon when the window is closed to the tray for the first time.</summary>
+    public void NotifyHiddenToTray()
+    {
+        if (AppSettings.CloseToTrayHintShown) return;
+        AppSettings.CloseToTrayHintShown = true;
+        AppSettings.Save();
+        try
+        {
+            _icon.BalloonTipTitle = "JBL Tune Flex Control";
+            _icon.BalloonTipText = "Still running in the system tray. Right-click the icon and choose Exit to quit.";
+            _icon.BalloonTipIcon = ToolTipIcon.Info;
+            _icon.ShowBalloonTip(4000);
+        }
+        catch { /* older shells may ignore balloon tips */ }
+    }
+
     private void Update()
     {
         var tip = _vm.TrayTooltip;
