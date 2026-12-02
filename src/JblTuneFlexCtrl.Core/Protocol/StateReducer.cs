@@ -13,6 +13,7 @@ public static class StateReducer
         Op.Feature => ApplyFeature(state, frame.Payload),
         Op.SmartAv => ApplySmartAv(state, frame.Payload),
         Op.DeviceInfoReply => ApplyDeviceInfo(state, frame.Payload),
+        Op.Eq => ApplyEq(state, frame.Payload),
         _ => state,
     };
 
@@ -83,6 +84,12 @@ public static class StateReducer
             }
         }
         return s;
+    }
+
+    private static DeviceState ApplyEq(DeviceState s, byte[] p)
+    {
+        if (EqCodec.TryDecodeReply(p) is not { } curve) return s;
+        return curve.Category == EqPresets.Design ? s with { DesignEq = curve } : s with { Eq = curve };
     }
 
     // payload: 02 aac:u16 sbc:u16 lat1:u16 lat2:u16 (little-endian)

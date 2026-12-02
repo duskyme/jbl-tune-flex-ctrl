@@ -1,10 +1,10 @@
-﻿# JBL Tune Flex 2 Control (.NET / WPF)
+# JBL Tune Flex 2 Control (.NET / WPF)
 
 Native Windows app for JBL Tune Flex 2 earbuds. It talks Harman Protocol 3 over BLE GATT through
 `Windows.Devices.Bluetooth`, with no vendor software or extra NuGet packages.
 
 Controls: battery (L/R/case), noise control (ANC / Ambient Aware / TalkThru / Off) with ANC level 1-7,
-Spatial Sound (Off/Movie/Music/Game), SafeSound, Smart Audio/Video, Find My Buds. It has a tray icon that shows battery.
+Spatial Sound (Off/Movie/Music/Game), SafeSound, Smart Audio/Video, Find My Buds, and a 10-band equalizer with presets. It has a tray icon that shows battery.
 
 ## Requirements
 
@@ -24,6 +24,9 @@ dotnet run --project src/JblTuneFlexCtrl.Cli -- spatial off|movie|music|game
 dotnet run --project src/JblTuneFlexCtrl.Cli -- safesound on|off
 dotnet run --project src/JblTuneFlexCtrl.Cli -- smartav normal|audio|video
 dotnet run --project src/JblTuneFlexCtrl.Cli -- find l|r|both|stop
+dotnet run --project src/JblTuneFlexCtrl.Cli -- eq                      # read design EQ + EQ in use
+dotnet run --project src/JblTuneFlexCtrl.Cli -- eq preset bass         # off|studio|bass|club|extreme bass|vocal|jazz
+dotnet run --project src/JblTuneFlexCtrl.Cli -- eq custom 1 2 3 0 -1 -2 0 0.5 1 2   # ten band gains in dB (-6..6)
 dotnet run --project src/JblTuneFlexCtrl.Cli -- raw "AA 25 01 00"
 dotnet run --project src/JblTuneFlexCtrl.Cli -- scan 15  # diagnostic: dump BLE advertisements
 dotnet test
@@ -33,7 +36,7 @@ dotnet test
 
 ```powershell
 dotnet publish src/JblTuneFlexCtrl.App -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o artifacts\JblTuneFlexCtrl-win-x64
-```r
+```
 
 Output: `artifacts\JblTuneFlexCtrl-win-x64\JblTuneFlexCtrl.exe` (self-contained single file, no .NET install needed; not committed to git).
 
@@ -52,6 +55,16 @@ Dark theme throughout (dark title bar on Windows 11, dark tray menu), JBL-orange
 | `src/JblTuneFlexCtrl.Cli` | Command-line tool and diagnostics |
 | `src/JblTuneFlexCtrl.App` | WPF UI and tray |
 | `tests/JblTuneFlexCtrl.Tests` | xunit tests for the protocol, using captured vectors and a fake link |
+
+## Equalizer (command 0xA2)
+
+Tune Flex 2 uses the `a2_q10` path: ten peak bands at 32, 64, 125, 250, 500 Hz and 1, 2, 4, 8, 16 kHz, +/-6 dB in 0.5 dB steps, Q 1.
+Presets (Tune series, from JBL's app): Off (0), Studio (7), Bass (3), Club (6), Extreme Bass (9), Vocal (2), Jazz (1); a curve of your own is category 230.
+
+- Read: `AA A2 02 01 <cat>` (cat 202 = design EQ, 255 = EQ in use). Reply/write: `AA A2 <len16 LE>` + `sub, category, calibration f32, 48, left f32, right f32, bands, then per band type u8, gain f32, frequency f32, Q*10 u8` (116 bytes; sub 04 = reply, 03 = write).
+- Writes carry a headroom `calibration` worked out against the design EQ (zero for all stock presets; positive only when a boost exceeds the design EQ's 5 dB of headroom).
+- UI: preset chips plus ten vertical sliders; dragging a slider switches to Custom and sends after 450 ms of no movement.
+- Verified on hardware (firmware answers 0xA2): design EQ read, EQ-in-use read, preset write (Club, Bass) and custom write each echo back as the new EQ. Whether the sound changes audibly is up to your ears.
 
 ## Safety
 

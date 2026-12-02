@@ -1,7 +1,9 @@
-﻿using System;
+using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Windows.Input;
@@ -64,6 +66,52 @@ public sealed class BatteryViewModel : ObservableObject
     public string Caption => _percent is null ? "not reporting" : _charging ? "charging" : "";
 }
 
+public sealed class EqBandViewModel : ObservableObject
+{
+    private double _gain;
+    private readonly Action _changed;
+
+    public EqBandViewModel(float frequencyHz, Action changed)
+    {
+        Label = EqPresets.FrequencyLabel(frequencyHz);
+        _changed = changed;
+    }
+
+    public string Label { get; }
+
+    public double Gain
+    {
+        get => _gain;
+        set
+        {
+            var v = Math.Round(Math.Clamp(value, EqPresets.MinGainDb, EqPresets.MaxGainDb) * 2) / 2;
+            if (!Set(ref _gain, v)) return;
+            Raise(nameof(GainText));
+            _changed();
+        }
+    }
+
+    public string GainText => _gain == 0 ? "0" : _gain.ToString("+0.#;-0.#", System.Globalization.CultureInfo.InvariantCulture);
+
+    public void SetSilently(double v)
+    {
+        _gain = Math.Round(Math.Clamp(v, EqPresets.MinGainDb, EqPresets.MaxGainDb) * 2) / 2;
+        Raise(nameof(Gain));
+        Raise(nameof(GainText));
+    }
+}
+
+public sealed class EqPresetViewModel : ObservableObject
+{
+    private bool _active;
+
+    public EqPresetViewModel(string name, int category) { Name = name; Category = category; }
+
+    public string Name { get; }
+    public int Category { get; }
+    public bool IsActive { get => _active; set => Set(ref _active, value); }
+}
+
 public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 {
     private readonly Dispatcher _ui;
@@ -71,6 +119,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     private TuneFlexController? _controller;
     private CancellationTokenSource? _levelDebounce;
     private bool _suppress;
+    private CancellationTokenSource? _eqDebounce;
+    private bool _eqPending;
+    private int? _eqCategory;
+    private string _eqSummary = "";
 
     private string _status = "Starting...";
     private SessionPhase _phase = SessionPhase.Disconnected;
@@ -88,6 +140,18 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         Left = new BatteryViewModel("Left");
         Right = new BatteryViewModel("Right");
         Case = new BatteryViewModel("Case");
+
+        EqBands = EqPresets.BandFrequencies.Select(f => new EqBandViewModel(f, OnEqBandEdited)).ToArray();
+        EqPresetItems = EqPresets.All.Select(p => new EqPresetViewModel(p.Name, p.Category))
+            .Append(new EqPresetViewModel("Custom", EqPresets.Custom)).ToArray();
+        SetEqPresetCommand = new RelayCommand(p =>
+        {
+            int cat = int.Parse(p?.ToString() ?? "0");
+            return cat == EqPresets.Custom
+                ? Run(c => c.SetCustomEqAsync(EqBands.Select(b => (float)b.Gain).ToArray()), () => ShowEqCategory(cat))
+                : Run(c => c.SetEqPresetAsync(EqPresets.ByCategory(cat)!), () => { ShowEqCategory(cat); ShowEqGains(EqPresets.ByCategory(cat)!.Gains); });
+        }, () => IsConnected);
+        ResetEqCommand = new RelayCommand(_ => { SetEqPresetCommand.Execute(EqPresets.All[0].Category.ToString()); return Task.CompletedTask; }, () => IsConnected);
 
         SetNoiseCommand = new RelayCommand(p => Run(c => c.SetNoiseModeAsync(Parse<NoiseMode>(p)), () => Noise = Parse<NoiseMode>(p)), () => IsConnected);
         SetSpatialCommand = new RelayCommand(p => Run(c => c.SetSpatialAsync(Parse<SpatialMode>(p)), () => Spatial = Parse<SpatialMode>(p)), () => IsConnected);
@@ -117,6 +181,10 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
     public ICommand SetSmartAvCommand { get; }
     public ICommand SetAncLevelCommand { get; }
     public ICommand FindCommand { get; }
+    public ICommand SetEqPresetCommand { get; }
+    public ICommand ResetEqCommand { get; }
+    public EqBandViewModel[] EqBands { get; }
+    public EqPresetViewModel[] EqPresetItems { get; }
     public ICommand RefreshCommand { get; }
     public ICommand ReconnectCommand { get; }
 
@@ -154,6 +222,8 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
     }
 
+    public string EqSummary { get => _eqSummary; private set => Set(ref _eqSummary, value); }
+
     public BatteryViewModel[] Batteries => new[] { Left, Right, Case };
 
     public void Start() => _session.Start();
@@ -166,6 +236,46 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             await Run(c => c.SetAncLevelAsync(level));
         }
         catch (OperationCanceledException) { }
+    }
+
+    private void OnEqBandEdited()
+    {
+        if (_suppress) return;
+        _eqPending = true;
+        ShowEqCategory(EqPresets.Custom);
+        _eqDebounce?.Cancel();
+        var cts = _eqDebounce = new CancellationTokenSource();
+        _ = SendEqAfterDelay(cts.Token);
+    }
+
+    private async Task SendEqAfterDelay(CancellationToken ct)
+    {
+        try
+        {
+            await Task.Delay(450, ct);
+            var gains = EqBands.Select(b => (float)b.Gain).ToArray();
+            await Run(c => c.SetCustomEqAsync(gains));
+        }
+        catch (OperationCanceledException) { return; }
+        _eqPending = false;
+    }
+
+    private void ShowEqCategory(int? category)
+    {
+        _eqCategory = category;
+        foreach (var p in EqPresetItems) p.IsActive = category == p.Category;
+        EqSummary = category switch
+        {
+            null => "Equalizer not reported yet",
+            EqPresets.Custom => "Custom curve",
+            { } c when EqPresets.ByCategory(c) is { } preset => preset.Name + " preset",
+            { } c => $"Preset {c}",
+        };
+    }
+
+    private void ShowEqGains(IReadOnlyList<float> gains)
+    {
+        for (int i = 0; i < EqBands.Length && i < gains.Count; i++) EqBands[i].SetSilently(gains[i]);
     }
 
     private static T Parse<T>(object? p) where T : struct, Enum => Enum.Parse<T>(p?.ToString() ?? "", true);
@@ -203,7 +313,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
         }
         Raise(nameof(IsConnected));
         Raise(nameof(IsSilent));
-        foreach (var cmd in new[] { SetNoiseCommand, SetAncLevelCommand, SetSpatialCommand, SetSmartAvCommand, FindCommand, RefreshCommand })
+        foreach (var cmd in new[] { SetNoiseCommand, SetAncLevelCommand, SetSpatialCommand, SetSmartAvCommand, FindCommand, RefreshCommand, SetEqPresetCommand, ResetEqCommand })
             ((RelayCommand)cmd).Refresh();
         StateUpdated?.Invoke();
     }
@@ -223,6 +333,11 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
             SmartAv = s.SmartAv ?? SmartAv;
             if (s.SafeSound is { } ss) SafeSound = ss;
             if (s.AncLevel is { } lvl) AncLevel = lvl;
+            if (s.Eq is { } eq && !_eqPending)
+            {
+                ShowEqCategory(eq.Category);
+                ShowEqGains(eq.Gains());
+            }
             if (!string.IsNullOrWhiteSpace(s.Name)) DeviceName = s.Name!;
         }
         finally { _suppress = false; }

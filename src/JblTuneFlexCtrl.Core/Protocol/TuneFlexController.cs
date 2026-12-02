@@ -107,6 +107,7 @@ public sealed class TuneFlexController : IAsyncDisposable
         {
             await SendAsync(f, ct).ConfigureAwait(false);
         }
+        await RefreshEqAsync(ct).ConfigureAwait(false);
     }
 
     public Task RefreshBatteryAsync(CancellationToken ct = default) => SendAsync(TuneFlex2Commands.GetBattery(), ct);
@@ -140,6 +141,29 @@ public sealed class TuneFlexController : IAsyncDisposable
         await SendAsync(TuneFlex2Commands.SetSmartAv(mode), ct).ConfigureAwait(false);
         await Task.Delay(1500, ct).ConfigureAwait(false);
         if (IsConnected) await SendAsync(TuneFlex2Commands.GetSmartAv(), ct).ConfigureAwait(false);
+    }
+
+    /// <summary>Reads the design EQ (once) and the EQ currently in use.</summary>
+    public async Task RefreshEqAsync(CancellationToken ct = default)
+    {
+        if (State.DesignEq is null) await SendAsync(TuneFlex2Commands.GetEq(EqPresets.Design), ct).ConfigureAwait(false);
+        await SendAsync(TuneFlex2Commands.GetEq(EqPresets.Current), ct).ConfigureAwait(false);
+    }
+
+    public async Task SetEqPresetAsync(EqPreset preset, CancellationToken ct = default)
+    {
+        var curve = preset.ToCurve();
+        curve = curve with { Calibration = EqCalibration.Calculate(State.DesignEq, curve) };
+        await SendAsync(TuneFlex2Commands.SetEq(curve), ct).ConfigureAwait(false);
+        await SendAsync(TuneFlex2Commands.GetEq(EqPresets.Current), ct).ConfigureAwait(false);
+    }
+
+    public async Task SetCustomEqAsync(IReadOnlyList<float> gainsDb, CancellationToken ct = default)
+    {
+        var curve = TuneFlex2Commands.CustomCurve(gainsDb, 0f);
+        curve = curve with { Calibration = EqCalibration.Calculate(State.DesignEq, curve) };
+        await SendAsync(TuneFlex2Commands.SetEq(curve), ct).ConfigureAwait(false);
+        await SendAsync(TuneFlex2Commands.GetEq(EqPresets.Current), ct).ConfigureAwait(false);
     }
 
     public Task FindBudsAsync(bool left, bool right, CancellationToken ct = default) =>

@@ -74,6 +74,26 @@ public static class TuneFlex2Commands
 
     public const byte Unchanged = 0xFF;
 
+    /// <summary>EQ read: 202 = design EQ, 255 = EQ in use, or a preset category. The request uses a 1-byte length.</summary>
+    public static HarmanFrame GetEq(int category) =>
+        new(Op.Eq, new byte[] { EqCodec.SubRead, (byte)category }, WideLength: false);
+
+    public static HarmanFrame SetEq(EqCurve curve)
+    {
+        if (curve.Bands.Count is < 1 or > 10) throw new ArgumentOutOfRangeException(nameof(curve), "EQ needs 1..10 bands.");
+        foreach (var b in curve.Bands)
+            if (b.GainDb is < EqPresets.MinGainDb or > EqPresets.MaxGainDb)
+                throw new ArgumentOutOfRangeException(nameof(curve), "EQ band gain must be within +/-6 dB.");
+        return HarmanFrame.Create(Op.Eq, EqCodec.EncodeWrite(curve));
+    }
+
+    public static EqCurve CustomCurve(IReadOnlyList<float> gainsDb, float calibration)
+    {
+        if (gainsDb.Count != EqPresets.BandFrequencies.Length) throw new ArgumentException("Expected 10 band gains.", nameof(gainsDb));
+        var bands = EqPresets.BandFrequencies.Select((f, i) => EqBand.Peak(f, (float)Math.Round(Math.Clamp(gainsDb[i], EqPresets.MinGainDb, EqPresets.MaxGainDb) * 2) / 2f)).ToArray();
+        return new EqCurve(EqPresets.Custom, calibration, 0f, 0f, bands);
+    }
+
     /// <summary>Smart A/V is sent write-without-response because the buds renegotiate the codec link.</summary>
     public static bool NeedsWriteWithoutResponse(HarmanFrame frame) =>
         frame.Cmd == Op.SmartAv && frame.Payload.Length > 0 && frame.Payload[0] == 0x00;

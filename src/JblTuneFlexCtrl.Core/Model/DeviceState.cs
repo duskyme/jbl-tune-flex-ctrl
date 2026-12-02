@@ -29,4 +29,6 @@ public sealed record DeviceState
     public SpatialMode? Spatial { get; init; }
     public bool? SafeSound { get; init; }
     public SmartAvMode? SmartAv { get; init; }
+    public EqCurve? Eq { get; init; }
+    public EqCurve? DesignEq { get; init; }
 }
