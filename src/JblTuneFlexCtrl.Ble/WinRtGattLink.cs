@@ -1,4 +1,4 @@
-using JblTuneFlexCtrl.Core.Protocol;
+﻿using JblTuneFlexCtrl.Core.Protocol;
 using Windows.Devices.Bluetooth;
 using Windows.Devices.Bluetooth.Advertisement;
 using Windows.Devices.Bluetooth.GenericAttributeProfile;
@@ -52,7 +52,7 @@ public sealed class WinRtGattLink : IGattLink
     {
         var deadline = DateTime.UtcNow + (timeout ?? TimeSpan.FromSeconds(60));
         Exception? last = null;
-        long leAddress = 0;
+        var candidates = new System.Collections.Concurrent.ConcurrentDictionary<ulong, bool>();
 
         var watcher = new BluetoothLEAdvertisementWatcher { ScanningMode = BluetoothLEScanningMode.Active };
         watcher.Received += (_, args) =>
@@ -61,7 +61,7 @@ public sealed class WinRtGattLink : IGattLink
             bool byName = !string.IsNullOrEmpty(name) &&
                 (name.Equals(paired.Name + "-LE", StringComparison.OrdinalIgnoreCase) || name.Equals(paired.Name, StringComparison.OrdinalIgnoreCase));
             if (byName || args.BluetoothAddress == paired.Address)
-                Interlocked.Exchange(ref leAddress, (long)args.BluetoothAddress);
+                candidates.AddOrUpdate(args.BluetoothAddress, byName, (_, old) => old || byName);
         };
 
         progress?.Invoke("Active BLE scan started (keep the buds out of the case).");
@@ -72,16 +72,17 @@ public sealed class WinRtGattLink : IGattLink
             for (int attempt = 1; DateTime.UtcNow < deadline; attempt++)
             {
                 ct.ThrowIfCancellationRequested();
-                var candidate = (ulong)Interlocked.Read(ref leAddress);
-                if (candidate == 0)
+                var order = candidates.OrderByDescending(kv => kv.Value).Select(kv => kv.Key).ToList();
+                if (order.Count == 0)
                 {
                     await Task.Delay(500, ct);
                     continue;
                 }
 
+                var candidate = order[(attempt - 1) % order.Count];
                 try
                 {
-                    progress?.Invoke($"Opening GATT on {candidate:X12} (attempt {attempt})...");
+                    progress?.Invoke($"Opening GATT on {candidate:X12} (attempt {attempt}, {order.Count} candidate(s))...");
                     tried = candidate;
                     var link = await TryOpenAsync(candidate, progress, ct);
                     if (link is not null) return link;
@@ -90,7 +91,7 @@ public sealed class WinRtGattLink : IGattLink
                 catch (Exception ex)
                 {
                     last = ex;
-                    progress?.Invoke($"Connect error: {ex.Message}");
+                    progress?.Invoke($"Connect error on {candidate:X12}: {ex.Message}");
                 }
                 await Task.Delay(1000, ct);
             }
@@ -111,6 +112,7 @@ public sealed class WinRtGattLink : IGattLink
     private static async Task<WinRtGattLink?> TryOpenAsync(ulong address, Action<string>? progress, CancellationToken ct)
     {
         var device = await Timed(BluetoothLEDevice.FromBluetoothAddressAsync(address), ct);
+        progress?.Invoke($"FromBluetoothAddress {address:X12}: {(device is null ? "null" : device.ConnectionStatus.ToString())}");
         if (device is null) return null;
 
         try
@@ -123,6 +125,7 @@ public sealed class WinRtGattLink : IGattLink
                 return null;
             }
 
+            progress?.Invoke("Service found.");
             var service = svcResult.Services[0];
             var notify = await GetCharacteristicAsync(service, NotifyUuid, ct);
             var write = await GetCharacteristicAsync(service, WriteUuid, ct);
@@ -145,6 +148,7 @@ public sealed class WinRtGattLink : IGattLink
                 progress?.Invoke($"GattSession unavailable: {ex.Message}");
             }
 
+            progress?.Invoke("Characteristics found; enabling notifications.");
             var link = new WinRtGattLink(device, session, service, notify, write);
             var cccdValue = notify.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Notify)
                 ? GattClientCharacteristicConfigurationDescriptorValue.Notify

@@ -103,7 +103,7 @@ public sealed class MainViewModel : ObservableObject, IAsyncDisposable
 
         _session.StatusChanged += (phase, text) => _ui.BeginInvoke(() => OnStatus(phase, text));
         _session.ControllerChanged += c => _ui.BeginInvoke(() => OnController(c));
-        _session.Log += e => _ui.BeginInvoke(() => AddLog(e));
+        _session.Log += e => { FileLog.Write(e); _ui.BeginInvoke(() => AddLog(e)); };
     }
 
     public BatteryViewModel Left { get; }
