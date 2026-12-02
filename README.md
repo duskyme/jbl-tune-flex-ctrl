@@ -1,4 +1,4 @@
-# JBL Tune Flex 2 Control (.NET / WPF)
+﻿# JBL Tune Flex 2 Control (.NET / WPF)
 
 Native Windows app for JBL Tune Flex 2 earbuds. It talks Harman Protocol 3 over BLE GATT through
 `Windows.Devices.Bluetooth`, with no vendor software or extra NuGet packages.
@@ -50,8 +50,9 @@ Commands 0x13, 0x15, 0x95, 0x97, 0xAA and 0xF0 (reset, factory/OTA-related) are 
   LE scan has seen them. The scan stays on until connected.
 - On the tested unit the buds advertise as `JBL Tune Flex 2-LE` on a rotating random address, so discovery matches by name too.
 
-## Known issue (tested hardware)
+## Hardware status (tested unit)
 
-On the tested unit (JBL Tune Flex 2, current retail firmware), discovery, GATT connection and notification subscription
-succeed and writes are ACKed, but the earbuds send no replies on the excelpoint notify characteristic. The UI shows a
-"not answering commands" banner in that case. See the plan doc and report for what was tried.
+- Replies verified live: device info, battery L/R/case, noise mode get/set (ANC, Ambient Aware), ANC level get/set, and Spatial Sound / SafeSound / Smart A/V reads.
+- **Setters not yet verified on hardware:** Spatial Sound, SafeSound, Smart Audio/Video, Find My Buds.
+- Two LE addresses advertise for the buds. The Classic address answers "Unreachable"; the working one is a rotating random address named `JBL Tune Flex 2-LE`. The app tries both (name match first) and may need a few attempts.
+- Log file: `%LOCALAPPDATA%\JblTuneFlexCtrl\app.log` (every TX/RX line). The window's "Protocol log" expander shows the same.
