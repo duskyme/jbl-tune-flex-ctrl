@@ -39,8 +39,63 @@ public sealed class WinRtGattLink : IGattLink
         _device.ConnectionStatusChanged += OnConnectionStatusChanged;
     }
 
-    private static Task<T> Timed<T>(IAsyncOperation<T> op, CancellationToken ct) =>
-        op.AsTask(ct).WaitAsync(OpTimeout, ct);
+    private static Task<T> Timed<T>(IAsyncOperation<T> op, CancellationToken ct)
+    {
+        // Do not use AsTask here: on this MediaTek stack some GATT calls block inside AsTask
+        // forever, which also prevents Task.Delay/WhenAny timeouts from running on that thread.
+        var tcs = new TaskCompletionSource<T>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Timer? timer = null;
+        CancellationTokenRegistration reg = default;
+
+        void Finish(Action apply)
+        {
+            timer?.Dispose();
+            reg.Dispose();
+            apply();
+        }
+
+        timer = new Timer(_ =>
+        {
+            try { op.Cancel(); } catch { /* ignored */ }
+            Finish(() => tcs.TrySetException(
+                new TimeoutException($"Bluetooth operation timed out after {OpTimeout.TotalSeconds:0}s.")));
+        }, null, OpTimeout, Timeout.InfiniteTimeSpan);
+
+        if (ct.CanBeCanceled)
+        {
+            reg = ct.Register(() =>
+            {
+                try { op.Cancel(); } catch { /* ignored */ }
+                Finish(() => tcs.TrySetCanceled(ct));
+            });
+        }
+
+        op.Completed = (info, status) =>
+        {
+            try
+            {
+                switch (status)
+                {
+                    case AsyncStatus.Completed:
+                        Finish(() => tcs.TrySetResult(info.GetResults()));
+                        break;
+                    case AsyncStatus.Canceled:
+                        Finish(() => tcs.TrySetCanceled(ct));
+                        break;
+                    default:
+                        Finish(() => tcs.TrySetException(
+                            info.ErrorCode ?? new InvalidOperationException($"Bluetooth operation failed: {status}")));
+                        break;
+                }
+            }
+            catch (Exception ex)
+            {
+                Finish(() => tcs.TrySetException(ex));
+            }
+        };
+
+        return tcs.Task;
+    }
 
     /// <summary>
     /// Connects to a paired JBL device. Tune Flex 2 only becomes reachable after an active LE scan, and
@@ -112,8 +167,11 @@ public sealed class WinRtGattLink : IGattLink
                 {
                     last = ex;
                     progress?.Invoke($"Connect error on {candidate:X12}: {ex.Message}");
+                    // Give Windows time to drop a half-open GATT link before the next try.
+                    await Task.Delay(6000, ct);
+                    continue;
                 }
-                await Task.Delay(1000, ct);
+                await Task.Delay(1500, ct);
             }
 
             throw new TimeoutException(
@@ -131,45 +189,61 @@ public sealed class WinRtGattLink : IGattLink
 
     private static async Task<WinRtGattLink?> TryOpenAsync(ulong address, Action<string>? progress, CancellationToken ct)
     {
-        var device = await Timed(BluetoothLEDevice.FromBluetoothAddressAsync(address), ct);
+        BluetoothLEDevice? device = await Timed(BluetoothLEDevice.FromBluetoothAddressAsync(address), ct);
         progress?.Invoke($"FromBluetoothAddress {address:X12}: {(device is null ? "null" : device.ConnectionStatus.ToString())}");
         if (device is null) return null;
 
+        GattDeviceService? service = null;
+        GattSession? session = null;
         try
         {
             var svcResult = await Timed(device.GetGattServicesForUuidAsync(ServiceUuid, BluetoothCacheMode.Uncached), ct);
             if (svcResult.Status != GattCommunicationStatus.Success || svcResult.Services.Count == 0)
             {
                 progress?.Invoke($"GATT service lookup: {svcResult.Status}");
-                device.Dispose();
                 return null;
             }
 
             progress?.Invoke("Service found.");
-            var service = svcResult.Services[0];
-            var notify = await GetCharacteristicAsync(service, NotifyUuid, ct);
-            var write = await GetCharacteristicAsync(service, WriteUuid, ct);
+            service = svcResult.Services[0];
+            for (int i = 1; i < svcResult.Services.Count; i++) svcResult.Services[i].Dispose();
+
+            progress?.Invoke("Reading characteristics...");
+            // Prefer Cached: the Uncached service open usually already filled the GATT DB, and a second
+            // Uncached round-trip is what hangs on this MediaTek adapter after a failed attempt.
+            var notifyRes = await Timed(service.GetCharacteristicsForUuidAsync(NotifyUuid, BluetoothCacheMode.Cached), ct);
+            if (notifyRes.Status != GattCommunicationStatus.Success || notifyRes.Characteristics.Count == 0)
+                notifyRes = await Timed(service.GetCharacteristicsForUuidAsync(NotifyUuid, BluetoothCacheMode.Uncached), ct);
+            var writeRes = await Timed(service.GetCharacteristicsForUuidAsync(WriteUuid, BluetoothCacheMode.Cached), ct);
+            if (writeRes.Status != GattCommunicationStatus.Success || writeRes.Characteristics.Count == 0)
+                writeRes = await Timed(service.GetCharacteristicsForUuidAsync(WriteUuid, BluetoothCacheMode.Uncached), ct);
+            var notify = notifyRes.Status == GattCommunicationStatus.Success && notifyRes.Characteristics.Count > 0
+                ? notifyRes.Characteristics[0] : null;
+            var write = writeRes.Status == GattCommunicationStatus.Success && writeRes.Characteristics.Count > 0
+                ? writeRes.Characteristics[0] : null;
             if (notify is null || write is null)
             {
                 progress?.Invoke("Control characteristics not found.");
-                service.Dispose();
-                device.Dispose();
                 return null;
             }
+            progress?.Invoke("Characteristics found; enabling notifications.");
 
-            GattSession? session = null;
             try
             {
                 session = await Timed(GattSession.FromDeviceIdAsync(device.BluetoothDeviceId), ct);
                 session.MaintainConnection = true;
             }
-            catch (Exception ex) when (ex is not OperationCanceledException)
+            catch (Exception ex) when (ex is not OperationCanceledException and not TimeoutException)
             {
                 progress?.Invoke($"GattSession unavailable: {ex.Message}");
+                session = null;
             }
 
-            progress?.Invoke("Characteristics found; enabling notifications.");
             var link = new WinRtGattLink(device, session, service, notify, write);
+            service = null;
+            session = null;
+            device = null;
+
             var cccdValue = notify.CharacteristicProperties.HasFlag(GattCharacteristicProperties.Notify)
                 ? GattClientCharacteristicConfigurationDescriptorValue.Notify
                 : GattClientCharacteristicConfigurationDescriptorValue.Indicate;
@@ -182,17 +256,33 @@ public sealed class WinRtGattLink : IGattLink
             progress?.Invoke("Connected (notifications enabled).");
             return link;
         }
-        catch
+        catch (TimeoutException)
         {
-            device.Dispose();
+            // Disposing a GattDeviceService while its IAsyncOperation is still outstanding deadlocks
+            // the calling thread on this adapter. Hand ownership to a background cleanup instead.
+            Abandon(ref session, ref service, ref device);
             throw;
+        }
+        finally
+        {
+            session?.Dispose();
+            service?.Dispose();
+            device?.Dispose();
         }
     }
 
-    private static async Task<GattCharacteristic?> GetCharacteristicAsync(GattDeviceService service, Guid uuid, CancellationToken ct)
+    private static void Abandon(ref GattSession? session, ref GattDeviceService? service, ref BluetoothLEDevice? device)
     {
-        var res = await Timed(service.GetCharacteristicsForUuidAsync(uuid, BluetoothCacheMode.Uncached), ct);
-        return res.Status == GattCommunicationStatus.Success && res.Characteristics.Count > 0 ? res.Characteristics[0] : null;
+        var s = session; var svc = service; var d = device;
+        session = null; service = null; device = null;
+        _ = Task.Run(async () =>
+        {
+            try { await Task.Delay(2000).ConfigureAwait(false); }
+            catch { /* ignored */ }
+            try { s?.Dispose(); } catch { /* ignored */ }
+            try { svc?.Dispose(); } catch { /* ignored */ }
+            try { d?.Dispose(); } catch { /* ignored */ }
+        });
     }
 
     private void OnValueChanged(GattCharacteristic sender, GattValueChangedEventArgs args)
