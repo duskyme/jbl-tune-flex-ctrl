@@ -1,0 +1,57 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{81C062A0-8CF3-4E3B-8ED9-48D1EF710337}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JblTuneFlexCtrl.App", "src\JblTuneFlexCtrl.App\JblTuneFlexCtrl.App.csproj", "{48527019-C711-4A4C-9AFF-BB085E4CD68F}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JblTuneFlexCtrl.Ble", "src\JblTuneFlexCtrl.Ble\JblTuneFlexCtrl.Ble.csproj", "{09BF4F86-7C96-48A4-A308-7E7E0F6B4FD9}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JblTuneFlexCtrl.Cli", "src\JblTuneFlexCtrl.Cli\JblTuneFlexCtrl.Cli.csproj", "{F6BE8621-C007-4C74-B5BB-6DB8C4CC7E43}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JblTuneFlexCtrl.Core", "src\JblTuneFlexCtrl.Core\JblTuneFlexCtrl.Core.csproj", "{F78E549E-B878-4CF0-8642-09F525AB5F9B}"
+EndProject
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "tests", "tests", "{4F499E14-3C27-47C0-ADE1-1D729D7D84CE}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "JblTuneFlexCtrl.Tests", "tests\JblTuneFlexCtrl.Tests\JblTuneFlexCtrl.Tests.csproj", "{AD32D77B-191F-43AD-B9C0-7F080E73394D}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{48527019-C711-4A4C-9AFF-BB085E4CD68F}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{48527019-C711-4A4C-9AFF-BB085E4CD68F}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{48527019-C711-4A4C-9AFF-BB085E4CD68F}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{48527019-C711-4A4C-9AFF-BB085E4CD68F}.Release|Any CPU.Build.0 = Release|Any CPU
+		{09BF4F86-7C96-48A4-A308-7E7E0F6B4FD9}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{09BF4F86-7C96-48A4-A308-7E7E0F6B4FD9}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{09BF4F86-7C96-48A4-A308-7E7E0F6B4FD9}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{09BF4F86-7C96-48A4-A308-7E7E0F6B4FD9}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F6BE8621-C007-4C74-B5BB-6DB8C4CC7E43}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F6BE8621-C007-4C74-B5BB-6DB8C4CC7E43}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F6BE8621-C007-4C74-B5BB-6DB8C4CC7E43}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F6BE8621-C007-4C74-B5BB-6DB8C4CC7E43}.Release|Any CPU.Build.0 = Release|Any CPU
+		{F78E549E-B878-4CF0-8642-09F525AB5F9B}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{F78E549E-B878-4CF0-8642-09F525AB5F9B}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{F78E549E-B878-4CF0-8642-09F525AB5F9B}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{F78E549E-B878-4CF0-8642-09F525AB5F9B}.Release|Any CPU.Build.0 = Release|Any CPU
+		{AD32D77B-191F-43AD-B9C0-7F080E73394D}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{AD32D77B-191F-43AD-B9C0-7F080E73394D}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{AD32D77B-191F-43AD-B9C0-7F080E73394D}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{AD32D77B-191F-43AD-B9C0-7F080E73394D}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{48527019-C711-4A4C-9AFF-BB085E4CD68F} = {81C062A0-8CF3-4E3B-8ED9-48D1EF710337}
+		{09BF4F86-7C96-48A4-A308-7E7E0F6B4FD9} = {81C062A0-8CF3-4E3B-8ED9-48D1EF710337}
+		{F6BE8621-C007-4C74-B5BB-6DB8C4CC7E43} = {81C062A0-8CF3-4E3B-8ED9-48D1EF710337}
+		{F78E549E-B878-4CF0-8642-09F525AB5F9B} = {81C062A0-8CF3-4E3B-8ED9-48D1EF710337}
+		{AD32D77B-191F-43AD-B9C0-7F080E73394D} = {4F499E14-3C27-47C0-ADE1-1D729D7D84CE}
+	EndGlobalSection
+EndGlobal
