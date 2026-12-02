@@ -6,6 +6,12 @@ Native Windows app for JBL Tune Flex 2 earbuds. It talks Harman Protocol 3 over 
 Controls: battery (L/R/case), noise control (ANC / Ambient Aware / TalkThru / Off) with ANC level 1-7,
 Spatial Sound (Off/Movie/Music/Game), SafeSound, Smart Audio/Video, Find My Buds, and a 10-band equalizer with presets. It has a tray icon that shows battery.
 
+## Built by Grok Build
+
+This repository was written and iterated by **Grok Build** (Auto / cloud + self-hosted worker). Protocol research, the .NET/WPF app, BLE connect hardening, the `0xA2` equalizer path, live hardware verification on a real Tune Flex 2, and this public release packaging were done by the agent.
+
+Not affiliated with Harman / JBL. Use at your own risk; factory reset / OTA / power-off commands are blocklisted.
+
 ## Requirements
 
 - Windows 10 19041+ with a Bluetooth LE adapter
